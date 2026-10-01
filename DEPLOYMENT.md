@@ -27,7 +27,26 @@ ssh root@62.72.19.224 "cd /tmp && curl -sSL -o p.zip https://github.com/phmatray
 
 # Health
 curl -s https://meshkit.atypical.consulting/health
+
+# Funnel figures without a browser session (accounts, samples, orders, revenue, per-pack rows).
+# Needs MESHKIT__ADMIN__STATSTOKEN set in /opt/meshkit/.env + `docker compose up -d`; empty = 503.
+ssh root@62.72.19.224 "curl -s -H \"Authorization: Bearer \$(grep ^MESHKIT__ADMIN__STATSTOKEN= /opt/meshkit/.env | cut -d= -f2)\" http://127.0.0.1:5102/api/admin/stats"
 ```
+
+## Reading the funnel
+
+Two ways, same numbers (`AdminStatsReader` backs both):
+
+- **`/admin`** — the full dashboard, including buyer emails. Needs the signed-in account's email in
+  `MESHKIT__OWNEREMAILS`; empty means nobody, so a new owner has to be added there and the container
+  recreated (`docker compose up -d`).
+- **`GET /api/admin/stats`** — aggregate-only JSON for reporting, authenticated by
+  `MESHKIT__ADMIN__STATSTOKEN` as a bearer token. Deliberately carries no email address and no user id,
+  so the response is safe to paste into a report. `sampleFollowUp.enabled` tells you whether
+  `MESHKIT__SAMPLEFOLLOWUP__PROMOTIONCODE` is set without disclosing the code.
+
+`accounts` is an all-time total: ASP.NET Identity keeps no creation timestamp on the user row, so there
+is no way to window it. The `window` object gives the first/last order and sample timestamps instead.
 
 ## Stripe (live)
 
