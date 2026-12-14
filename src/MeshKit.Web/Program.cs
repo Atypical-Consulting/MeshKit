@@ -29,6 +29,7 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdent
 builder.Services.AddAuthorization(options =>
     options.AddPolicy(MeshKitPolicies.Owner, policy => policy.RequireAuthenticatedUser().AddRequirements(new OwnerRequirement())));
 builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, OwnerHandler>();
+builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection(AdminOptions.Section));
 builder.Services.AddScoped<AdminStatsReader>();
 builder.Services.AddScoped<MeshKit.Web.Notifications.ReleaseAnnouncer>();
 builder.Services.AddScoped<MeshKit.Web.Notifications.AccountDeleter>();
@@ -101,6 +102,7 @@ app.MapDownloadEndpoints();
 app.MapIngestEndpoints();
 app.MapSearchEndpoints();
 app.MapSeoEndpoints();
+app.MapAdminStatsEndpoints();
 app.MapRazorComponents<App>();
 
 app.Run();
