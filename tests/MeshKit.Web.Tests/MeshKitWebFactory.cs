@@ -2,6 +2,8 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using MeshKit.Web.Data;
 using MeshKit.Web.Email;
+using MeshKit.Web.Payments;
+using Stripe.Checkout;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -27,6 +29,9 @@ public sealed class MeshKitWebFactory : WebApplicationFactory<Program>
 
     /// <summary>Every email the app sent through the worker, in order.</summary>
     public CapturingEmailSender Outbox { get; } = new();
+
+    /// <summary>Every Stripe Checkout Session the app asked for. Nothing in a test may reach the real Stripe API.</summary>
+    public RecordingCheckoutGateway Checkout { get; } = new();
 
     /// <summary>Waits for the background worker to deliver at least <paramref name="count"/> messages.</summary>
     public async Task<IReadOnlyList<EmailMessage>> WaitForEmailsAsync(int count, TimeSpan? timeout = null)
@@ -69,6 +74,7 @@ public sealed class MeshKitWebFactory : WebApplicationFactory<Program>
             services.AddAuthentication(TestAuthHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
             services.AddSingleton<IEmailSender>(Outbox);
+            services.AddSingleton<ICheckoutSessionGateway>(Checkout);
         });
     }
 
@@ -103,6 +109,19 @@ public sealed class MeshKitWebFactory : WebApplicationFactory<Program>
                 // SQLite may still hold the file for a moment; a leaked temp dir is not worth failing a test.
             }
         }
+    }
+}
+
+/// <summary>Stands in for Stripe Checkout and counts the calls, so a test can prove a session was never started.</summary>
+public sealed class RecordingCheckoutGateway : ICheckoutSessionGateway
+{
+    public System.Collections.Concurrent.ConcurrentQueue<SessionCreateOptions> Created { get; } = new();
+
+    public Task<CreatedCheckoutSession> CreateAsync(SessionCreateOptions options, CancellationToken cancellationToken)
+    {
+        Created.Enqueue(options);
+        var id = $"cs_test_{Created.Count}";
+        return Task.FromResult(new CreatedCheckoutSession(id, new Uri($"https://checkout.stripe.com/c/pay/{id}")));
     }
 }
 

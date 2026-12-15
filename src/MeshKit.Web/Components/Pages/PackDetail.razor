@@ -135,12 +135,25 @@ else
             }
             else
             {
-                <form method="post" action="checkout/@Pack.Slug">
-                    <AntiforgeryToken />
-                    <button type="submit" class="w-full rounded-full bg-coral px-6 py-3 font-semibold text-ink hover:bg-coral-dark">
-                        Buy for @Money.Format(Pack.Price.Amount, Pack.Price.Currency)
-                    </button>
-                </form>
+                @if (SignedIn)
+                {
+                    <form method="post" action="checkout/@Pack.Slug">
+                        <AntiforgeryToken />
+                        <button type="submit" class="w-full rounded-full bg-coral px-6 py-3 font-semibold text-ink hover:bg-coral-dark">
+                            Buy for @Money.Format(Pack.Price.Amount, Pack.Price.Currency)
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    @* Anonymous visitors get a GET-able link, not the form: /checkout/{slug} is POST-only, so a
+                       challenge-then-ReturnUrl round trip would come back as a GET and 405. Sign in here, land back
+                       on this page, buy from there. Same guard as the free sample below. *@
+                    <a href="account/login?returnUrl=@Uri.EscapeDataString($"/packs/{Pack.Slug}")" class="block rounded-full bg-coral px-6 py-3 text-center font-semibold text-ink hover:bg-coral-dark">
+                        Sign in to buy for @Money.Format(Pack.Price.Amount, Pack.Price.Currency)
+                    </a>
+                    <p class="text-xs text-ink/60">Free account, no card. You come straight back here to pay.</p>
+                }
                 <p class="text-xs text-ink/60">
                     Secure checkout by Stripe, instant download. By buying you accept the
                     <a href="legal/terms" class="underline">terms of sale</a> and the

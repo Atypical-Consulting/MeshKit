@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using MeshKit.Web.Catalog;
+using MeshKit.Web.Downloads;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.Extensions.Options;
 using Stripe;
@@ -22,6 +23,7 @@ public static class PaymentEndpoints
         IAntiforgery antiforgery,
         ICatalogService catalog,
         PackCheckoutService checkout,
+        IEntitlementReader entitlements,
         IOptions<StripeOptions> stripe,
         CancellationToken cancellationToken)
     {
@@ -42,12 +44,20 @@ public static class PaymentEndpoints
             return Results.NotFound();
         }
 
+        var userId = http.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+        // The UI hides Buy from owners, but a direct POST would charge them again for nothing: fulfillment
+        // refuses the duplicate entitlement, so the second order is pure money taken for an existing grant.
+        if (await entitlements.OwnsAsync(userId, pack.Slug, cancellationToken))
+        {
+            return Results.Redirect("/library");
+        }
+
         if (!stripe.Value.IsConfigured)
         {
             return Results.Problem("Payments are not configured on this instance.", statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
-        var userId = http.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
         var email = http.User.FindFirstValue(ClaimTypes.Email) ?? http.User.Identity?.Name;
         var url = await checkout.CreateSessionAsync(userId, email, pack, cancellationToken);
         return Results.Redirect(url.ToString(), permanent: false, preserveMethod: false);
